@@ -62,6 +62,14 @@
 #                         an apply setting (listed by local:has-apply-settings) with no
 #                         local:apply-sets-field or local:apply-sets-value, or whose field is not a
 #                         field of the form the request applies to
+#   numbered_field_unknown
+#                         a form's local:numbers-field that is not one of the form's own fields, or
+#                         is set on something that is not a form - the field would never be numbered
+#   numbered_field_calculated
+#                         a form's local:numbers-field that the same form also calculates
+#                         (local:has-formulas) - a field is either numbered or calculated, not both
+#   trigger_field_unknown a trigger's local:trigger-includes-field that is not a field (a class with
+#                         local:method) - the email could not show it
 #   untagged_annotation   local:form-category / local:dbname written without
 #                         xml:lang="en", unlike every other form. (This is what
 #                         once made the European and Private project forms vanish
@@ -192,6 +200,8 @@ module OntologyCheck
     findings.concat(check_label_companions(classes))
     findings.concat(check_primary_id_cardinality(classes))
     findings.concat(check_request_forms(classes))
+    findings.concat(check_numbered_fields(classes))
+    findings.concat(check_trigger_fields(classes))
 
     classes.each do |k|
       k.labels.each do |l|
@@ -418,6 +428,47 @@ module OntologyCheck
     end
 
     []
+  end
+
+  # local:numbers-field: the form gives that field the next number when a
+  # record is first saved. It must be one of the form's own fields, and not
+  # one the form also calculates (the two would fight over the value).
+  def self.check_numbered_fields(classes)
+    by_name = classes.to_h { |k| [k.name, k] }
+    classes.select { |k| k.props['numbers-field'].any? }.flat_map do |form|
+      unless form.supers.include?('forms')
+        next [finding(:error, :numbered_field_unknown, form.name, 'has local:numbers-field but is not a form')]
+      end
+
+      own_fields = fields_of(form, classes)
+      calculated = form.props['has-formulas'].flat_map do |p|
+        by_name[fragment(p[:resource])]&.props&.dig('formula-for-field')&.map { |f| fragment(f[:resource]) } || []
+      end
+      form.props['numbers-field'].filter_map do |p|
+        name = fragment(p[:resource])
+        if !p[:resource] || !own_fields.include?(name)
+          finding(:error, :numbered_field_unknown, form.name, "local:numbers-field #{name.inspect} is not one of the form's own fields")
+        elsif calculated.include?(name)
+          finding(:error, :numbered_field_calculated, form.name,
+                  "local:numbers-field #{name} is also calculated by the form (local:has-formulas) - choose one")
+        end
+      end
+    end
+  end
+
+  # local:trigger-includes-field: a field whose value the trigger's email
+  # lists. It must be a field (a class with local:method).
+  def self.check_trigger_fields(classes)
+    by_name = classes.to_h { |k| [k.name, k] }
+    classes.flat_map do |trigger|
+      trigger.props['trigger-includes-field'].filter_map do |p|
+        name = fragment(p[:resource])
+        next if p[:resource] && by_name[name]&.props&.dig('method')&.any?
+
+        finding(:error, :trigger_field_unknown, trigger.name,
+                "local:trigger-includes-field points at #{name.inspect}, which is not a field (a class with local:method)")
+      end
+    end
   end
 
   # The fields of a form: the classes placed (rdfs:subClassOf) in one of its

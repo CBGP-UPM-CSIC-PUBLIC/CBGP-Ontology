@@ -427,4 +427,42 @@ class TestCheckOntology < Minitest::Test
     assert_includes codes(request_errors(setting_value: nil)), :apply_setting_incomplete
   end
 
+  # ---- numbered fields (local:numbers-field) and trigger fields (local:trigger-includes-field)
+  def numbering_setup(numbers: 'num_field', calculates: nil, on_form: true)
+    extra = %(<local:numbers-field rdf:resource="#{APP}#{numbers}"/>\n)
+    extra << %(<local:has-formulas rdf:resource="#{APP}num_formula"/>\n) if calculates
+    body = labels + described + extra
+    body << %(<rdfs:subClassOf rdf:resource="#{APP}forms"/>\n<local:dbname xml:lang="en">thing</local:dbname>\n) if on_form
+    body << %(<local:form-category xml:lang="en">Core</local:form-category>\n<local:has-fields rdf:resource="#{APP}fields-x"/>\n)
+    out = [klass('numbering_form', body),
+           klass('num_field', labels + %(<rdfs:subClassOf rdf:resource="#{APP}fields-x"/>\n<local:method>n</local:method>)),
+           klass('elsewhere', labels + '<local:method>e</local:method>')]
+    out << klass('num_formula', %(<local:formula-for-field rdf:resource="#{APP}#{calculates}"/>)) if calculates
+    out
+  end
+
+  def test_a_numbered_field_of_the_form_is_fine
+    assert_empty OntologyCheck.errors(check(*numbering_setup))
+  end
+
+  def test_flags_a_numbered_field_that_is_not_on_the_form_or_a_form_that_is_not_a_form
+    f = OntologyCheck.errors(check(*numbering_setup(numbers: 'elsewhere'))).find { |x| x.code == :numbered_field_unknown }
+    assert_equal 'numbering_form', f.subject
+    assert_includes f.detail, 'elsewhere'
+    assert_includes codes(check(*numbering_setup(on_form: false))), :numbered_field_unknown
+  end
+
+  def test_flags_a_field_that_is_both_numbered_and_calculated
+    assert_includes codes(check(*numbering_setup(calculates: 'num_field'))), :numbered_field_calculated
+  end
+
+  def test_flags_a_trigger_field_that_is_not_a_field
+    trigger = lambda do |field|
+      check(klass('a_trigger', %(<local:trigger-includes-field rdf:resource="#{APP}#{field}"/>\n<local:trigger-type>email</local:trigger-type>)),
+            klass('a_field', labels + '<local:method>f</local:method>'), klass('not_a_field', labels))
+    end
+    assert_empty OntologyCheck.errors(trigger.call('a_field'))
+    assert_includes codes(trigger.call('not_a_field')), :trigger_field_unknown
+    assert_includes codes(trigger.call('missing')), :trigger_field_unknown
+  end
 end
