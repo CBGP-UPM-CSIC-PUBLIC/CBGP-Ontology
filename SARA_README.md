@@ -64,11 +64,19 @@ Each line gives the **line number**, the **class name**, and what's wrong. Open
 | `conditional_requirement_unknown` | A conditional requirement, or a form's `has-conditional-requirements`, points at a class that does not exist — usually a typo in a field or answer name | Correct the name |
 | `label_companion_unknown` | A `label-companion` (the extra field shown after a cross-reference label, e.g. the first name after the surname) points at a class that does not exist, or at the field itself | Correct the name |
 | `primary_id_repeatable` | A field marked `is-primary-id true` has `widget-cardinality` **Multiple**. An identifier decides which record a save overwrites, so it must hold exactly one value | Set `widget-cardinality` to **Single** (or, if the field is not really an identifier, set `is-primary-id` to false) |
+| `request_form_unknown` | A request form (a form with `applies-to`, such as the member Alta/Cambio/Baja) names something that does not exist: its `applies-to` is not a form, or its status field, target field, apply setting or fixed value is not a class — usually a typo | Correct the name |
+| `request_form_incomplete` | A request form has no `request-status-field` or `request-target-field`, or that field is not in the form's own field group | Add the missing property, or put the field in the form's field group (`subClassOf`), copying the member request forms |
+| `request_states_incomplete` | The answers of a request form's status field do not carry `request-state` **pending**, **applied** and **rejected** exactly once each | Give each of the three answers its `request-state` word (these three words are fixed; the labels can say anything) |
+| `request_storage_shared` | A request form has the same `dbname` as the form it applies to | Give the request forms their own `dbname` (the member requests use `memberrequest`) |
+| `request_form_unusable` | A request form has no identifier field (`is-primary-id`, e.g. the DNI) in common with the form it applies to, and may not create records, so it could never be applied | Put the target's identifier field in the request form's field group |
+| `apply_setting_incomplete` | A fixed value written on apply (an `apply-setting`) has no `apply-sets-field` or `apply-sets-value`, or its field is not a field of the form the request applies to | Add the missing part, or correct the field |
 | `untagged_annotation` | A form's `form-category` or `dbname` has no language tag (the other forms have `xml:lang="en"`) | Add `xml:lang="en"` |
 
 **Warnings** don't stop you; they're just worth a look:
 
 - `duplicate_label` — two labels in the same language on one class. Probably one is a leftover.
+- `request_form_create_only` — a request form has no identifier field in common with the form it
+  applies to, so it can only create new records, never update one. Fine if that is what it is for.
 - `untagged_comment` — a comment with no language. **This is normally fine.** The
   application only shows comments in the user's language, so an untagged comment
   is *not shown to users* — right for editor notes such as "(Deprecated)" or

@@ -348,4 +348,83 @@ class TestCheckOntology < Minitest::Test
       assert_equal 2, (system(RbConfig.ruby, script, File.join(dir, 'missing.owl'), out: File::NULL, err: File::NULL) ? 0 : $?.exitstatus)
     end
   end
+
+  # ---- request forms
+  def res(prop, name) = %(<local:#{prop} rdf:resource="#{APP}#{name}"/>\n)
+  def sub(name) = %(<rdfs:subClassOf rdf:resource="#{APP}#{name}"/>\n)
+  def lit(prop, text) = %(<local:#{prop} xml:lang="en">#{text}</local:#{prop}>\n)
+
+  # A complete request setup: form thing_request applies to form thing. Each
+  # keyword breaks one part of it.
+  def request_setup(states: %w[pending applied rejected], request_dbname: 'thingrequest', status: 'req_status',
+                    target_field: 'req_applied', shares_id: true, may_create: false, setting_field: 'thing_state',
+                    setting_value: 'done', applies_to: 'thing')
+    form = sub('forms') + lit('form-category', 'UserFacing') + lit('dbname', request_dbname) + res('has-fields', 'req-fields') +
+           res('applies-to', applies_to) + res('has-apply-settings', 'set1') +
+           %(<local:apply-may-create rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">#{may_create}</local:apply-may-create>\n)
+    form << res('request-status-field', status) if status
+    form << res('request-target-field', target_field) if target_field
+    setting = sub('apply-setting')
+    setting << res('apply-sets-field', setting_field) if setting_field
+    setting << res('apply-sets-value', setting_value) if setting_value
+    [klass('forms', labels), klass('apply-setting', labels), klass('fields', labels),
+     klass('thing', labels + sub('forms') + lit('form-category', 'Core') + lit('dbname', 'thing') + res('has-fields', 'thing-fields')),
+     klass('thing-fields', labels + sub('fields')), klass('req-fields', labels + sub('fields')),
+     klass('thing_id', labels + sub('thing-fields') + (shares_id ? sub('req-fields') : '') +
+                       %(<local:is-primary-id rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">true</local:is-primary-id>\n)),
+     klass('thing_state', labels + sub('thing-fields')), klass('done', labels),
+     klass('thing_request', labels + form),
+     klass('req_status', labels + sub('req-fields') + res('answer-block', 'rs')),
+     klass('req_applied', labels + sub('req-fields')), klass('rs', labels),
+     *states.each_with_index.map { |st, i| klass("rs_#{i}", labels + sub('rs') + %(<local:request-state>#{st}</local:request-state>\n)) },
+     klass('set1', labels + setting)]
+  end
+
+  def request_errors(**opts) = OntologyCheck.errors(check(*request_setup(**opts)))
+
+  def test_a_complete_request_form_has_no_errors
+    assert_empty request_errors
+  end
+
+  def test_flags_request_states_missing_repeated_or_unknown
+    assert_includes codes(request_errors(states: %w[pending applied])), :request_states_incomplete
+    assert_includes codes(request_errors(states: %w[pending applied rejected rejected])), :request_states_incomplete
+    f = request_errors(states: %w[pending applied refused]).find { |x| x.code == :request_states_incomplete }
+    assert_includes f.detail, '"rejected"'
+    assert_includes f.detail, '"refused"'
+  end
+
+  def test_flags_a_request_form_without_its_status_or_target_field
+    assert_includes codes(request_errors(status: nil)), :request_form_incomplete
+    assert_includes codes(request_errors(target_field: nil)), :request_form_incomplete
+  end
+
+  def test_flags_a_status_field_that_is_not_on_the_request_form
+    f = request_errors(status: 'thing_state').find { |x| x.code == :request_form_incomplete }
+    assert_includes f.detail, "not one of the form's own fields"
+  end
+
+  def test_flags_names_that_are_not_classes
+    assert_includes codes(request_errors(applies_to: 'thng')), :request_form_unknown
+    assert_includes codes(request_errors(target_field: 'nope')), :request_form_unknown
+    assert_includes codes(request_errors(setting_value: 'dne')), :request_form_unknown
+  end
+
+  def test_flags_requests_stored_with_their_target
+    assert_includes codes(request_errors(request_dbname: 'thing')), :request_storage_shared
+  end
+
+  def test_a_request_form_with_no_shared_identifier_is_unusable_unless_it_may_create
+    assert_includes codes(request_errors(shares_id: false)), :request_form_unusable
+    found = check(*request_setup(shares_id: false, may_create: true))
+    assert_empty OntologyCheck.errors(found)
+    assert_includes codes(found), :request_form_create_only
+  end
+
+  def test_flags_an_apply_setting_for_a_field_the_target_does_not_have_or_with_a_missing_part
+    assert_includes codes(request_errors(setting_field: 'req_status')), :apply_setting_incomplete
+    assert_includes codes(request_errors(setting_field: nil)), :apply_setting_incomplete
+    assert_includes codes(request_errors(setting_value: nil)), :apply_setting_incomplete
+  end
+
 end

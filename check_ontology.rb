@@ -42,6 +42,26 @@
 #                         a field marked local:is-primary-id true whose local:widget-cardinality is
 #                         Multiple - an identifier that decides which record a save overwrites must
 #                         hold exactly one value
+#   request_form_unknown  a request form (one with local:applies-to) whose local:applies-to does not
+#                         name a form, or whose status field, target field or apply settings name a
+#                         class that does not exist
+#   request_form_incomplete
+#                         a request form with no local:request-status-field or local:request-target-field,
+#                         or one of those fields not among the form's own fields - applying or rejecting
+#                         the request would fail
+#   request_states_incomplete
+#                         the answers of a request form's status field do not carry local:request-state
+#                         "pending", "applied" and "rejected" exactly once each (or carry another word) -
+#                         applying or rejecting would fail, or a state could never be recognised
+#   request_storage_shared
+#                         a request form with the same local:dbname as the form it applies to - requests
+#                         must be kept apart from the records they are applied to
+#   request_form_unusable a request form that shares no identifier field (local:is-primary-id) with the
+#                         form it applies to and may not create records: it could never be applied
+#   apply_setting_incomplete
+#                         an apply setting (listed by local:has-apply-settings) with no
+#                         local:apply-sets-field or local:apply-sets-value, or whose field is not a
+#                         field of the form the request applies to
 #   untagged_annotation   local:form-category / local:dbname written without
 #                         xml:lang="en", unlike every other form. (This is what
 #                         once made the European and Private project forms vanish
@@ -58,6 +78,9 @@
 #                         what appears in the agent's one-line list of forms, so let it stand alone:
 #                         say what the records are and which everyday words mean them ("employees",
 #                         "staff"); put the detail after it.
+#   request_form_create_only
+#                         a request form that shares no identifier field with the form it applies to:
+#                         it can only create new records, never update one (fine if that is intended)
 #   untagged_comment      an rdfs:comment with no language tag. The application
 #                         only shows comments in the user's language, so an
 #                         untagged one is NOT shown to users - fine for an editor
@@ -168,6 +191,7 @@ module OntologyCheck
     findings.concat(check_conditional_requirements(classes))
     findings.concat(check_label_companions(classes))
     findings.concat(check_primary_id_cardinality(classes))
+    findings.concat(check_request_forms(classes))
 
     classes.each do |k|
       k.labels.each do |l|
@@ -294,6 +318,117 @@ module OntologyCheck
       finding(:error, :primary_id_repeatable, k.name,
               'is a primary id (local:is-primary-id true) but its local:widget-cardinality is Multiple - set it to Single')
     end
+  end
+
+  REQUEST_STATES = %w[pending applied rejected].freeze
+
+  # A request form (local:applies-to) is applied to a record of another form
+  # by an administrator. Everything the application needs to do that is
+  # declared here, and a slip in any of it only shows when someone presses
+  # Apply or Reject, so check it all up front.
+  def self.check_request_forms(classes)
+    by_name = classes.to_h { |k| [k.name, k] }
+    classes.select { |k| k.props['applies-to'].any? }.flat_map do |form|
+      check_request_form(form, by_name, classes)
+    end
+  end
+
+  def self.check_request_form(form, by_name, classes)
+    findings = []
+    target = by_name[fragment(form.props['applies-to'].first[:resource])]
+    unless target&.supers&.include?('forms')
+      return [finding(:error, :request_form_unknown, form.name,
+                      "local:applies-to points at #{fragment(form.props['applies-to'].first[:resource]).inspect}, which is not a form")]
+    end
+
+    own_fields = fields_of(form, classes)
+    %w[request-status-field request-target-field].each do |prop|
+      p = form.props[prop].first
+      if p.nil?
+        findings << finding(:error, :request_form_incomplete, form.name, "has no local:#{prop}")
+        next
+      end
+      name = fragment(p[:resource])
+      if !p[:resource] || !by_name.key?(name)
+        findings << finding(:error, :request_form_unknown, form.name, "local:#{prop} points at #{name.inspect}, which is not a class in the ontology")
+      elsif !own_fields.include?(name)
+        findings << finding(:error, :request_form_incomplete, form.name, "local:#{prop} #{name} is not one of the form's own fields")
+      end
+    end
+    status = by_name[fragment(form.props['request-status-field'].first&.dig(:resource))]
+    findings.concat(check_request_states(form, status, classes)) if status
+
+    if fragment_text(form.props['dbname']) == fragment_text(target.props['dbname'])
+      findings << finding(:error, :request_storage_shared, form.name,
+                          "has the same local:dbname as #{target.name} (#{fragment_text(form.props['dbname']).inspect}) - give requests their own")
+    end
+
+    target_fields = fields_of(target, classes)
+    identifiers = target_fields.select { |f| by_name[f]&.props&.dig('is-primary-id')&.any? { |p| p[:text].strip.casecmp('true').zero? } }
+    if (identifiers & own_fields).empty?
+      may_create = form.props['apply-may-create'].any? { |p| p[:text].strip.casecmp('true').zero? }
+      findings << if may_create
+                    finding(:warning, :request_form_create_only, form.name,
+                            "shares no identifier field with #{target.name}, so it can only create records, never update one")
+                  else
+                    finding(:error, :request_form_unusable, form.name,
+                            "shares no identifier field with #{target.name} and may not create records, so it could never be applied")
+                  end
+    end
+
+    form.props['has-apply-settings'].each do |p|
+      findings.concat(check_apply_setting(form, by_name[fragment(p[:resource])], fragment(p[:resource]), target_fields, by_name))
+    end
+    findings
+  end
+
+  # The status field's answers must carry each of the three states once.
+  def self.check_request_states(form, status, classes)
+    block = fragment(status.props['answer-block'].first&.dig(:resource))
+    states = classes.select { |k| k.supers.include?(block) }.flat_map { |k| k.props['request-state'].map { |p| p[:text].strip } }
+    return [] if states.sort == REQUEST_STATES.sort
+
+    missing = REQUEST_STATES - states
+    extra = states - REQUEST_STATES
+    repeated = states.tally.select { |_, n| n > 1 }.keys
+    problems = []
+    problems << "no answer for #{missing.map(&:inspect).join(', ')}" unless missing.empty?
+    problems << "unknown #{extra.map(&:inspect).join(', ')}" unless extra.empty?
+    problems << "more than one answer for #{repeated.map(&:inspect).join(', ')}" unless repeated.empty?
+    [finding(:error, :request_states_incomplete, form.name,
+             "the answers of #{status.name} (local:request-state): #{problems.join('; ')} - each of #{REQUEST_STATES.join(', ')} is needed once")]
+  end
+
+  def self.check_apply_setting(form, setting, name, target_fields, by_name)
+    unless setting&.supers&.include?('apply-setting')
+      return [finding(:error, :request_form_unknown, form.name, "local:has-apply-settings points at #{name.inspect}, which is not an apply-setting")]
+    end
+
+    field = setting.props['apply-sets-field'].first
+    value = setting.props['apply-sets-value'].first
+    return [finding(:error, :apply_setting_incomplete, name, 'has no local:apply-sets-field')] unless field
+    return [finding(:error, :apply_setting_incomplete, name, 'has no local:apply-sets-value')] unless value
+
+    field_name = fragment(field[:resource])
+    unless target_fields.include?(field_name)
+      return [finding(:error, :apply_setting_incomplete, name, "local:apply-sets-field #{field_name.inspect} is not a field of the form the request applies to")]
+    end
+    if value[:resource] && !by_name.key?(fragment(value[:resource]))
+      return [finding(:error, :request_form_unknown, name, "local:apply-sets-value points at #{fragment(value[:resource]).inspect}, which is not a class in the ontology")]
+    end
+
+    []
+  end
+
+  # The fields of a form: the classes placed (rdfs:subClassOf) in one of its
+  # local:has-fields groups.
+  def self.fields_of(form, classes)
+    groups = form.props['has-fields'].map { |p| fragment(p[:resource]) }
+    classes.select { |k| (k.supers & groups).any? }.map(&:name)
+  end
+
+  def self.fragment_text(entries)
+    entries.first&.dig(:text).to_s.strip
   end
 
   def self.fragment(uri)
