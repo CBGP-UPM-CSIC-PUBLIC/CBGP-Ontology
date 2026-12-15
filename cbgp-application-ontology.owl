@@ -3237,6 +3237,7 @@ admin&apos;s review of every submitted record is what keeps it honest.</rdfs:com
 
     <owl:Class rdf:about="https://w3id.org/CBGP-App#member_alta_form_motive">
         <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#new-member-questions"/>
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#user-member-fields"/>
         <rdfs:comment xml:lang="en">Motive because of which the Alta form is filled out (New hirings, updates of category or group...).</rdfs:comment>
         <rdfs:comment xml:lang="es">Motivo por el cual se rellena el formulario de Alta para un miembro del personal. (Nuevas incorporaciones, cambios de grupo o categoría...).</rdfs:comment>
         <rdfs:label xml:lang="en">Motive of the Alta form</rdfs:label>
@@ -3772,6 +3773,7 @@ admin&apos;s review of every submitted record is what keeps it honest.</rdfs:com
 
     <owl:Class rdf:about="https://w3id.org/CBGP-App#member_research_area_group">
         <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#new-member-questions"/>
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#user-member-fields"/>
         <rdfs:label xml:lang="en">Research area - Group</rdfs:label>
         <rdfs:label xml:lang="es">Área de investigación - Grupo</rdfs:label>
         <local:answer-block rdf:resource="https://w3id.org/CBGP-App#research_areas_groups"/>
@@ -6577,7 +6579,6 @@ honest, same as it already is for every other field on that form.</rdfs:comment>
 
     <owl:Class rdf:about="https://w3id.org/CBGP-App#research_areas_groups">
         <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#answers"/>
-        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#user-member-fields"/>
         <rdfs:label xml:lang="en">Research areas - Groups</rdfs:label>
         <rdfs:label xml:lang="es">Áreas de investigación - Grupos</rdfs:label>
     </owl:Class>
@@ -7551,6 +7552,28 @@ honest, same as it already is for every other field on that form.</rdfs:comment>
         <rdfs:label xml:lang="en">%{field} is required when %{when_field} is %{answer}</rdfs:label>
     </owl:Class>
     
+
+
+    <!-- https://w3id.org/CBGP-App#ui_save_identifier_taken -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_save_identifier_taken">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Error when a record is saved with an identifier (a field marked is-primary-id, e.g. a DNI or a DOI) that already belongs to another record; nothing is saved. Shown after the field&apos;s name and followed by a link to the other record. %{value} is the identifier as typed.</rdfs:comment>
+        <rdfs:label xml:lang="en">another record already has %{value}, so nothing was saved. To change that record, open it; if this is a different person or thing, check the value.</rdfs:label>
+        <rdfs:label xml:lang="es">ya existe otro registro con %{value}, así que no se ha guardado nada. Para modificar ese registro, ábralo; si se trata de otra persona u otra cosa, compruebe el valor.</rdfs:label>
+    </owl:Class>
+
+
+
+    <!-- https://w3id.org/CBGP-App#ui_save_open_existing -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_save_open_existing">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Link to the existing record, after the error ui_save_identifier_taken.</rdfs:comment>
+        <rdfs:label xml:lang="en">Open the existing record</rdfs:label>
+        <rdfs:label xml:lang="es">Abrir el registro existente</rdfs:label>
+    </owl:Class>
+
 
 
     <!-- https://w3id.org/CBGP-App#ui_search_all_shown -->
