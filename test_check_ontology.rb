@@ -465,4 +465,27 @@ class TestCheckOntology < Minitest::Test
     assert_includes codes(trigger.call('not_a_field')), :trigger_field_unknown
     assert_includes codes(trigger.call('missing')), :trigger_field_unknown
   end
+
+  def test_flags_trigger_subject_placeholders_that_differ_or_name_an_unlisted_field
+    subject = lambda do |en, es|
+      check(klass('a_trigger', %(<local:trigger-includes-field rdf:resource="#{APP}a_field"/>\n) +
+                               %(<local:trigger-subject xml:lang="en">#{en}</local:trigger-subject>\n) +
+                               %(<local:trigger-subject xml:lang="es">#{es}</local:trigger-subject>)),
+            klass('a_field', labels + '<local:method>f</local:method>'))
+    end
+    assert_empty OntologyCheck.errors(subject.call('New: %{form} %{a_field}', 'Nuevo: %{a_field} %{form}'))
+    assert_includes codes(subject.call('New: %{form}', 'Nuevo: %{a_field}')), :trigger_subject_placeholders
+    assert_includes codes(subject.call('New: %{other}', 'Nuevo: %{other}')), :trigger_subject_placeholders
+  end
+
+  def test_warns_about_a_user_facing_form_that_emails_nobody
+    user = '<local:form-category xml:lang="en">UserFacing</local:form-category>'
+    found = check(form('announce', category: user)).find { |x| x.code == :user_form_without_trigger }
+    assert_equal :warning, found.severity
+    assert_equal 'announce', found.subject
+    with_trigger = user + %(\n<local:has-triggers rdf:resource="#{APP}a_trigger"/>)
+    refute_includes codes(check(form('announce', category: with_trigger))), :user_form_without_trigger
+    refute_includes codes(check(form('core', category: '<local:form-category xml:lang="en">Core</local:form-category>'))),
+                    :user_form_without_trigger
+  end
 end

@@ -70,6 +70,10 @@
 #                         (local:has-formulas) - a field is either numbered or calculated, not both
 #   trigger_field_unknown a trigger's local:trigger-includes-field that is not a field (a class with
 #                         local:method) - the email could not show it
+#   trigger_subject_placeholders
+#                         a trigger's local:trigger-subject whose %{...} names differ between languages,
+#                         or name something other than %{form} or a field the trigger lists with
+#                         local:trigger-includes-field - the email would show a raw %{name}
 #   untagged_annotation   local:form-category / local:dbname written without
 #                         xml:lang="en", unlike every other form. (This is what
 #                         once made the European and Private project forms vanish
@@ -86,6 +90,9 @@
 #                         what appears in the agent's one-line list of forms, so let it stand alone:
 #                         say what the records are and which everyday words mean them ("employees",
 #                         "staff"); put the detail after it.
+#   user_form_without_trigger
+#                         a user-facing form (local:form-category UserFacing) with no
+#                         local:has-triggers: nobody is emailed when someone submits it
 #   request_form_create_only
 #                         a request form that shares no identifier field with the form it applies to:
 #                         it can only create new records, never update one (fine if that is intended)
@@ -194,6 +201,13 @@ module OntologyCheck
         findings << finding(:warning, :form_without_description, form.name,
                             "no rdfs:comment in #{lang} describing #{what} - an AI agent would only see its name")
       end
+    end
+
+    classes.select { |k| k.supers.include?('forms') }.each do |form|
+      next unless fragment_text(form.props['form-category']) == 'UserFacing' && form.props['has-triggers'].empty?
+
+      findings << finding(:warning, :user_form_without_trigger, form.name,
+                          'a user-facing form with no local:has-triggers - nobody is emailed when someone submits it')
     end
 
     findings.concat(check_conditional_requirements(classes))
@@ -461,14 +475,33 @@ module OntologyCheck
   def self.check_trigger_fields(classes)
     by_name = classes.to_h { |k| [k.name, k] }
     classes.flat_map do |trigger|
-      trigger.props['trigger-includes-field'].filter_map do |p|
+      unknown = trigger.props['trigger-includes-field'].filter_map do |p|
         name = fragment(p[:resource])
         next if p[:resource] && by_name[name]&.props&.dig('method')&.any?
 
         finding(:error, :trigger_field_unknown, trigger.name,
                 "local:trigger-includes-field points at #{name.inspect}, which is not a field (a class with local:method)")
       end
+      unknown + check_trigger_subject(trigger)
     end
+  end
+
+  # local:trigger-subject: one subject line per language. Its %{...} names
+  # must agree across languages, and each must be %{form} or a field the
+  # trigger lists, since only those have a value when the email is sent.
+  def self.check_trigger_subject(trigger)
+    subjects = trigger.props['trigger-subject']
+    return [] if subjects.empty?
+
+    allowed = ['form'] + trigger.props['trigger-includes-field'].map { |p| fragment(p[:resource]) }
+    names = subjects.to_h { |p| [p[:lang] || '(untagged)', p[:text].scan(/%\{(\w+)\}/).flatten.sort] }
+    problems = []
+    if names.values.uniq.size > 1
+      problems << "the %{...} names differ between languages (#{names.map { |l, n| "#{l}: #{n.join(' ')}" }.join('; ')})"
+    end
+    stray = names.values.flatten.uniq - allowed
+    problems << "#{stray.map { |n| "%{#{n}}" }.join(', ')} is not %{form} or a field listed with local:trigger-includes-field" unless stray.empty?
+    problems.map { |pr| finding(:error, :trigger_subject_placeholders, trigger.name, "local:trigger-subject: #{pr}") }
   end
 
   # The fields of a form: the classes placed (rdfs:subClassOf) in one of its

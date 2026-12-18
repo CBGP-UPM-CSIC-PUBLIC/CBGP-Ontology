@@ -73,6 +73,7 @@ Each line gives the **line number**, the **class name**, and what's wrong. Open
 | `numbered_field_unknown` | A form's `numbers-field` (the field the form numbers automatically, e.g. the CBGP ID on the Alta form) is not in the form's own field group, or `numbers-field` is on something that is not a form | Correct the name, or put the field in the form's field group (`subClassOf`) |
 | `numbered_field_calculated` | A form both numbers a field (`numbers-field`) and calculates it (`has-formulas`) | Keep one of the two |
 | `trigger_field_unknown` | A trigger's `trigger-includes-field` (a field whose value the email lists) is not a field (a class with `method`), or does not exist | Correct the name |
+| `trigger_subject_placeholders` | A trigger's `trigger-subject` (its email's subject line) uses different `%{...}` names in English and Spanish, or names something other than `%{form}` or a field listed with `trigger-includes-field` | Write the same `%{...}` names in both languages, and list the field with `trigger-includes-field` |
 | `untagged_annotation` | A form's `form-category` or `dbname` has no language tag (the other forms have `xml:lang="en"`) | Add `xml:lang="en"` |
 
 **Warnings** don't stop you; they're just worth a look:
@@ -80,6 +81,9 @@ Each line gives the **line number**, the **class name**, and what's wrong. Open
 - `duplicate_label` — two labels in the same language on one class. Probably one is a leftover.
 - `request_form_create_only` — a request form has no identifier field in common with the form it
   applies to, so it can only create new records, never update one. Fine if that is what it is for.
+- `user_form_without_trigger` — a user-facing form (`form-category` UserFacing) has no
+  `has-triggers`, so nobody gets an email when someone submits it. Give it a trigger (see the
+  project announcement form, `userproject`).
 - `untagged_comment` — a comment with no language. **This is normally fine.** The
   application only shows comments in the user's language, so an untagged comment
   is *not shown to users* — right for editor notes such as "(Deprecated)" or
@@ -109,4 +113,20 @@ Made on the Funding Commitments work — all of them are already in the file:
 - **New: interface texts (`ui-text`).** The small hints and captions the application prints around the data (for example "Type at least 2 characters to search…", the "remove" / "Add another" buttons, the search-form placeholders) are now ontology classes too, so they can be translated and corrected here: 15 subclasses of `ui-text`, each with an English and a Spanish `rdfs:label`, and a comment saying where it appears and which `%{...}` words it may contain. Edit the **labels**; **do not rename the classes** (the application finds each text by its class name). After editing, run the checker, and ask Mark to refresh the application. The Spanish is a first draft - please correct it. More of the application's text will move here over time.
 - **Automatic numbering (December 2026).** The Alta request form now has `numbers-field member_cbgp_id`: when a member's Alta request is sent, the application gives it the next CBGP ID (the highest one ever stored, plus one), and the field is read-only on that form. The admin Member form still lets the CBGP ID be typed. To number a field on another form, add `numbers-field` to that form; the field must be in the form's field group.
 - **Photo-ID email (December 2026).** The answer `active` (member status) has a new trigger, `member_active_photo_trigger`: when a member becomes Active, it emails whoever is set as `photo_id_scheduler` on the server. Its `trigger-includes-field` lines say which of the member's fields the email lists (name, surnames, group, CBGP ID); add or remove lines to change that. A new interface text, `ui_entry_number_assigned`, is the placeholder shown in a numbered field before the form is sent.
+- **Email subjects and the CBGP ID (December 2026).** Each trigger can now give its email a subject line, `trigger-subject`, in English and Spanish (the server adds a prefix such as `[CBGP]` in front). It may use `%{form}` and `%{field}` placeholders for fields the trigger lists. **The ontology is public: never write anyone's name, email address or other personal data into a trigger's text** — use the placeholders, which are filled in when the email is sent. Three new interface texts (`ui_email_*`) are the rest of the email's wording. The **Member** form now also numbers the CBGP ID (`numbers-field`), so the CBGP ID is never typed by hand any more; the old help text on `member_cbgp_id` was removed.
+- **Every email now comes from a trigger (December 2026).** The project announcement form
+  (`userproject`) used to email a fixed address set on the server, because it had no trigger. It now
+  has one, `userproject_new_submission_trigger` (recipient key `new_project_reviewer`), which lists
+  the form's fields in the email. So every email the application sends is declared the same way, in
+  the ontology. A user-facing form without a trigger now gets a warning from `check_ontology.rb`.
 - **Reminder:** if you rename or delete a field, tell Mark — the application and its tests refer to fields by name.
+
+### Form names corrected (December 2026)
+
+Labels only, no identifiers changed (records point at identifiers, so nothing stored is affected):
+`userproject` is now "Project Application" / "Solicitud de proyecto" (it was "User Project" in
+both languages); `personnel_project` in Spanish is "Proyecto de Personal" (was "Proyecto
+Personal", which reads as "personal project"); "Commision" -> "Commission" in seven English labels;
+"Investigacion" -> "Investigación". The identifier `public_european_commision` keeps its spelling on
+purpose. If you prefer another Spanish name for the personnel form (e.g. "Ayuda de contratación"),
+change the label: nothing else depends on it.
