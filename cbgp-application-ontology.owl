@@ -8054,6 +8054,17 @@ honest, same as it already is for every other field on that form.</rdfs:comment>
     
 
 
+    <!-- https://w3id.org/CBGP-App#ui_dashboard_documents_link -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_dashboard_documents_link">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Dashboard link to the page that checks the printable-document templates.</rdfs:comment>
+        <rdfs:label xml:lang="es">Documentos imprimibles (comprobar las plantillas)</rdfs:label>
+        <rdfs:label xml:lang="en">Printable documents (check the templates)</rdfs:label>
+    </owl:Class>
+    
+
+
     <!-- https://w3id.org/CBGP-App#ui_dashboard_pending_requests -->
 
     <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_dashboard_pending_requests">
@@ -8116,6 +8127,171 @@ honest, same as it already is for every other field on that form.</rdfs:comment>
         <rdfs:comment xml:lang="en">Name, in the Query list, of the search that covers every kind of project form (they all store under the name project).</rdfs:comment>
         <rdfs:label xml:lang="en">Projects (all types)</rdfs:label>
         <rdfs:label xml:lang="es">Proyectos (todos los tipos)</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_document_missing_body -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_document_missing_body">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Page shown when a printable document is requested but its template is not on the server. %{file} is the template file name.</rdfs:comment>
+        <rdfs:label xml:lang="es">La plantilla %{file} no está en este servidor. Una persona con acceso al servidor debe copiarla en la carpeta de plantillas (vea el repositorio CBGP-Paper-Forms).</rdfs:label>
+        <rdfs:label xml:lang="en">The template %{file} is not on this server. Someone with access to the server must copy it into the templates folder (see the CBGP-Paper-Forms repository).</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_document_missing_title -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_document_missing_title">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Heading of the page shown when a printable document is requested but its template is not on the server.</rdfs:comment>
+        <rdfs:label xml:lang="es">Plantilla no disponible</rdfs:label>
+        <rdfs:label xml:lang="en">Template not available</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_check_intro -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_check_intro">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Introduction of the page that checks the printable-document templates.</rdfs:comment>
+        <rdfs:label xml:lang="es">Cada documento imprimible que ofrece un formulario, si su plantilla está en este servidor y qué cuadros de la plantilla no coinciden con ningún campo del formulario (esos cuadros salen vacíos).</rdfs:label>
+        <rdfs:label xml:lang="en">Each printable document a form offers, whether its template is on this server, and any box in the template whose name matches no field of the form (such a box prints empty).</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_check_title -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_check_title">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Heading of the page that checks the printable-document templates.</rdfs:comment>
+        <rdfs:label xml:lang="es">Documentos imprimibles</rdfs:label>
+        <rdfs:label xml:lang="en">Printable documents</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_col_document -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_col_document">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Column heading on the template-check page.</rdfs:comment>
+        <rdfs:label xml:lang="es">Documento</rdfs:label>
+        <rdfs:label xml:lang="en">Document</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_col_form -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_col_form">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Column heading on the template-check page.</rdfs:comment>
+        <rdfs:label xml:lang="es">Formulario</rdfs:label>
+        <rdfs:label xml:lang="en">Form</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_col_status -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_col_status">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Column heading on the template-check page.</rdfs:comment>
+        <rdfs:label xml:lang="es">Estado</rdfs:label>
+        <rdfs:label xml:lang="en">Status</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_col_template -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_col_template">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Column heading on the template-check page.</rdfs:comment>
+        <rdfs:label xml:lang="es">Plantilla</rdfs:label>
+        <rdfs:label xml:lang="en">Template</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_dir_unset -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_dir_unset">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Shown on the template-check page when the server has no templates folder configured (DOCUMENT_TEMPLATES_DIR).</rdfs:comment>
+        <rdfs:label xml:lang="es">Este servidor no tiene configurada la carpeta de plantillas (DOCUMENT_TEMPLATES_DIR), así que no se encuentra ninguna plantilla.</rdfs:label>
+        <rdfs:label xml:lang="en">This server has no templates folder configured (DOCUMENT_TEMPLATES_DIR), so no template can be found.</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_none -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_none">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Shown on the template-check page when no form offers a printable document.</rdfs:comment>
+        <rdfs:label xml:lang="es">Ningún formulario ofrece documentos imprimibles.</rdfs:label>
+        <rdfs:label xml:lang="en">No form offers a printable document.</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_panel_title -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_panel_title">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Caption before the links to a record&apos;s printable documents, on the record page.</rdfs:comment>
+        <rdfs:label xml:lang="es">Imprimir:</rdfs:label>
+        <rdfs:label xml:lang="en">Print:</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_status_missing -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_status_missing">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Template-check status: the template file is not in the templates folder.</rdfs:comment>
+        <rdfs:label xml:lang="es">La plantilla no está en este servidor</rdfs:label>
+        <rdfs:label xml:lang="en">The template is not on this server</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_status_ok -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_status_ok">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Template-check status: every box is recognised. %{count} is the number of boxes.</rdfs:comment>
+        <rdfs:label xml:lang="es">Lista: %{count} cuadros, todos reconocidos</rdfs:label>
+        <rdfs:label xml:lang="en">Ready: %{count} boxes, all recognised</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_status_unknown -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_status_unknown">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Template-check status: some boxes match no field. %{names} lists their names.</rdfs:comment>
+        <rdfs:label xml:lang="es">Cuadros que no coinciden con ningún campo (salen vacíos): %{names}</rdfs:label>
+        <rdfs:label xml:lang="en">Boxes that match no field (they print empty): %{names}</rdfs:label>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#ui_documents_status_unreadable -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#ui_documents_status_unreadable">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#ui-text"/>
+        <rdfs:comment xml:lang="en">Template-check status: the template file could not be read as a fillable PDF.</rdfs:comment>
+        <rdfs:label xml:lang="es">No se pudo leer la plantilla. ¿Es un PDF exportado con campos de formulario?</rdfs:label>
+        <rdfs:label xml:lang="en">The template could not be read. Is it a PDF exported with form fields?</rdfs:label>
     </owl:Class>
     
 
