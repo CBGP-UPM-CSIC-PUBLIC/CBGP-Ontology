@@ -95,6 +95,12 @@
     
 
 
+    <!-- urn:local:document-template -->
+
+    <owl:AnnotationProperty rdf:about="urn:local:document-template"/>
+    
+
+
     <!-- urn:local:form-category -->
 
     <owl:AnnotationProperty rdf:about="urn:local:form-category"/>
@@ -134,6 +140,12 @@
     <!-- urn:local:has-defaults -->
 
     <owl:AnnotationProperty rdf:about="urn:local:has-defaults"/>
+    
+
+
+    <!-- urn:local:has-documents -->
+
+    <owl:AnnotationProperty rdf:about="urn:local:has-documents"/>
     
 
 
@@ -2036,6 +2048,16 @@
     
 
 
+    <!-- https://w3id.org/CBGP-App#document-definition -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#document-definition">
+        <rdfs:comment xml:lang="en">A printable document that a form offers on its records (for example, a sheet to be signed on paper), declared via local:has-documents on the form. local:document-template is the FILE NAME of a fillable PDF template; the folder holding the templates is set by the deployment (DOCUMENT_TEMPLATES_DIR), never here. The rdfs:label (en/es) is the button text. The template&apos;s boxes are named after field identifiers (a checkbox as field=answer); the engine fills them from the record, fixes the values on the page and returns the PDF without storing it. A document is always offered on the record&apos;s page, whatever the record&apos;s state: printing is a human decision. A definition can be shared by several forms. No form-specific logic lives in code.</rdfs:comment>
+        <rdfs:label xml:lang="es">Definición de documento imprimible</rdfs:label>
+        <rdfs:label xml:lang="en">Printable document definition</rdfs:label>
+    </owl:Class>
+    
+
+
     <!-- https://w3id.org/CBGP-App#dominica -->
 
     <owl:Class rdf:about="https://w3id.org/CBGP-App#dominica">
@@ -3343,6 +3365,7 @@ admin&apos;s review of every submitted record is what keeps it honest.</rdfs:com
         <rdfs:label xml:lang="es">Miembro</rdfs:label>
         <local:dbname xml:lang="en">member</local:dbname>
         <local:form-category xml:lang="en">Core</local:form-category>
+        <local:has-documents rdf:resource="https://w3id.org/CBGP-App#member_alta_sheet"/>
         <local:has-fields rdf:resource="https://w3id.org/CBGP-App#new-member-questions"/>
         <local:has-related-records rdf:resource="https://w3id.org/CBGP-App#member_commitments_panel"/>
         <local:has-triggers rdf:resource="https://w3id.org/CBGP-App#member_new_submission_trigger"/>
@@ -3354,6 +3377,7 @@ admin&apos;s review of every submitted record is what keeps it honest.</rdfs:com
     <!-- https://w3id.org/CBGP-App#member_active_photo_trigger -->
 
     <owl:Class rdf:about="https://w3id.org/CBGP-App#member_active_photo_trigger">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#trigger-definition"/>
         <rdfs:comment xml:lang="en">When a member&apos;s status becomes Active, emails whoever schedules the ID-card photo, with the details they need. The recipient key is resolved to an address in the deployment&apos;s TRIGGER_RECIPIENTS, never here.</rdfs:comment>
         <local:trigger-includes-field rdf:resource="https://w3id.org/CBGP-App#member_cbgp_id"/>
         <local:trigger-includes-field rdf:resource="https://w3id.org/CBGP-App#member_name"/>
@@ -3382,6 +3406,19 @@ admin&apos;s review of every submitted record is what keeps it honest.</rdfs:com
         <local:question-order rdf:datatype="http://www.w3.org/2001/XMLSchema#integer">33</local:question-order>
         <local:widget-cardinality>Single</local:widget-cardinality>
         <local:widget-type rdf:resource="https://w3id.org/CBGP-App#radio"/>
+    </owl:Class>
+    
+
+
+    <!-- https://w3id.org/CBGP-App#member_alta_sheet -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#member_alta_sheet">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#document-definition"/>
+        <rdfs:comment xml:lang="en">The Alta sheet: the member&apos;s details on one printed page, signed by the member and their PI and filed by Administration as the official copy. The template is hoja_alta.pdf in the private CBGP-Paper-Forms repository.</rdfs:comment>
+        <rdfs:comment xml:lang="es">La hoja de alta: los datos del miembro en una página impresa, que firman la persona y su IP y que Administración archiva como copia oficial. La plantilla es hoja_alta.pdf, del repositorio privado CBGP-Paper-Forms.</rdfs:comment>
+        <rdfs:label xml:lang="en">Alta sheet (for signature)</rdfs:label>
+        <rdfs:label xml:lang="es">Hoja de alta (para firmar)</rdfs:label>
+        <local:document-template>hoja_alta.pdf</local:document-template>
     </owl:Class>
     
 
@@ -3766,6 +3803,7 @@ admin&apos;s review of every submitted record is what keeps it honest.</rdfs:com
     <!-- https://w3id.org/CBGP-App#member_new_submission_trigger -->
 
     <owl:Class rdf:about="https://w3id.org/CBGP-App#member_new_submission_trigger">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#trigger-definition"/>
         <local:trigger-recipient-key>new_member_reviewer</local:trigger-recipient-key>
         <local:trigger-subject xml:lang="en">New request: %{form}</local:trigger-subject>
         <local:trigger-subject xml:lang="es">Nueva solicitud: %{form}</local:trigger-subject>
@@ -7875,6 +7913,16 @@ honest, same as it already is for every other field on that form.</rdfs:comment>
     
 
 
+    <!-- https://w3id.org/CBGP-App#trigger-definition -->
+
+    <owl:Class rdf:about="https://w3id.org/CBGP-App#trigger-definition">
+        <rdfs:comment xml:lang="en">A side effect fired by a save, declared via local:has-triggers either on a form (fires when a new record of that form is submitted) or on an answer (fires when a record&apos;s field changes to that answer). local:trigger-type says what kind of side effect (today: email). local:trigger-recipient-key is a key that the deployment resolves to addresses (TRIGGER_RECIPIENTS), never an address here. local:trigger-subject (en/es) is the message subject, with %{field} placeholders; local:trigger-includes-field lists the fields whose values the message carries. The ontology is public, so a trigger definition never contains personal data: recipients are keys, and record values arrive only through placeholders. No form-specific logic lives in code.</rdfs:comment>
+        <rdfs:label xml:lang="es">Definición de disparador</rdfs:label>
+        <rdfs:label xml:lang="en">Trigger definition</rdfs:label>
+    </owl:Class>
+    
+
+
     <!-- https://w3id.org/CBGP-App#trinidad_tobago -->
 
     <owl:Class rdf:about="https://w3id.org/CBGP-App#trinidad_tobago">
@@ -8963,6 +9011,7 @@ honest, same as it already is for every other field on that form.</rdfs:comment>
     <!-- https://w3id.org/CBGP-App#userproject_new_submission_trigger -->
 
     <owl:Class rdf:about="https://w3id.org/CBGP-App#userproject_new_submission_trigger">
+        <rdfs:subClassOf rdf:resource="https://w3id.org/CBGP-App#trigger-definition"/>
         <local:trigger-includes-field rdf:resource="https://w3id.org/CBGP-App#european_private_research_project_total_funding"/>
         <local:trigger-includes-field rdf:resource="https://w3id.org/CBGP-App#personnel_project_total_funding"/>
         <local:trigger-includes-field rdf:resource="https://w3id.org/CBGP-App#project_application_url"/>
