@@ -42,31 +42,31 @@
 #                         a field marked local:is-primary-id true whose local:widget-cardinality is
 #                         Multiple - an identifier that decides which record a save overwrites must
 #                         hold exactly one value
-#   request_form_unknown  a request form (one with local:applies-to) whose local:applies-to does not
-#                         name a form, or whose status field, target field or apply settings name a
-#                         class that does not exist
+#   request_form_unknown  a request form (one with local:changes-records-of) whose local:changes-records-of does not
+#                         name a form, or whose status field, changed-record field or values set on accept
+#                         name a class that does not exist
 #   request_form_incomplete
-#                         a request form with no local:request-status-field or local:request-target-field,
-#                         or one of those fields not among the form's own fields - applying or rejecting
+#                         a request form with no local:request-status-field or local:request-changed-record-field,
+#                         or one of those fields not among the form's own fields - accepting or rejecting
 #                         the request would fail
 #   request_states_incomplete
 #                         the answers of a request form's status field do not carry local:request-state
-#                         "pending", "applied" and "rejected" exactly once each (or carry another word) -
-#                         applying or rejecting would fail, or a state could never be recognised
+#                         "pending", "accepted" and "rejected" exactly once each (or carry another word) -
+#                         accepting or rejecting would fail, or a state could never be recognised
 #   request_storage_shared
-#                         a request form with the same local:dbname as the form it applies to - requests
-#                         must be kept apart from the records they are applied to
+#                         a request form with the same local:dbname as the form whose records it changes -
+#                         requests must be kept apart from the records they create or change
 #   request_form_unusable a request form that shares no identifier field (local:is-primary-id) with the
-#                         form it applies to and may not create records: it could never be applied
-#   apply_setting_incomplete
-#                         an apply setting (listed by local:has-apply-settings) with no
-#                         local:apply-sets-field or local:apply-sets-value, or whose field is not a
-#                         field of the form the request applies to
+#                         form whose records it changes and may not create records: it could never be accepted
+#   value_set_on_accept_incomplete
+#                         a value set on accept (listed by local:has-values-set-on-accept) with no
+#                         local:set-on-accept-field or local:set-on-accept-value, or whose field is not a
+#                         field of the form whose records the request changes
 #   numbered_field_unknown
-#                         a form's local:numbers-field that is not one of the form's own fields, or
+#                         a form's local:auto-increment-field that is not one of the form's own fields, or
 #                         is set on something that is not a form - the field would never be numbered
 #   numbered_field_calculated
-#                         a form's local:numbers-field that the same form also calculates
+#                         a form's local:auto-increment-field that the same form also calculates
 #                         (local:has-formulas) - a field is either numbered or calculated, not both
 #   trigger_field_unknown a trigger's local:trigger-includes-field that is not a field (a class with
 #                         local:method) - the email could not show it
@@ -94,7 +94,7 @@
 #                         a user-facing form (local:form-category UserFacing) with no
 #                         local:has-triggers: nobody is emailed when someone submits it
 #   request_form_create_only
-#                         a request form that shares no identifier field with the form it applies to:
+#                         a request form that shares no identifier field with the form whose records it changes:
 #                         it can only create new records, never update one (fine if that is intended)
 #   untagged_comment      an rdfs:comment with no language tag. The application
 #                         only shows comments in the user's language, so an
@@ -344,29 +344,29 @@ module OntologyCheck
     end
   end
 
-  REQUEST_STATES = %w[pending applied rejected].freeze
+  REQUEST_STATES = %w[pending accepted rejected].freeze
 
-  # A request form (local:applies-to) is applied to a record of another form
+  # A request form (local:changes-records-of) is accepted into a record of another form
   # by an administrator. Everything the application needs to do that is
   # declared here, and a slip in any of it only shows when someone presses
-  # Apply or Reject, so check it all up front.
+  # Accept or Reject, so check it all up front.
   def self.check_request_forms(classes)
     by_name = classes.to_h { |k| [k.name, k] }
-    classes.select { |k| k.props['applies-to'].any? }.flat_map do |form|
+    classes.select { |k| k.props['changes-records-of'].any? }.flat_map do |form|
       check_request_form(form, by_name, classes)
     end
   end
 
   def self.check_request_form(form, by_name, classes)
     findings = []
-    target = by_name[fragment(form.props['applies-to'].first[:resource])]
-    unless target&.supers&.include?('forms')
+    changed_form = by_name[fragment(form.props['changes-records-of'].first[:resource])]
+    unless changed_form&.supers&.include?('forms')
       return [finding(:error, :request_form_unknown, form.name,
-                      "local:applies-to points at #{fragment(form.props['applies-to'].first[:resource]).inspect}, which is not a form")]
+                      "local:changes-records-of points at #{fragment(form.props['changes-records-of'].first[:resource]).inspect}, which is not a form")]
     end
 
     own_fields = fields_of(form, classes)
-    %w[request-status-field request-target-field].each do |prop|
+    %w[request-status-field request-changed-record-field].each do |prop|
       p = form.props[prop].first
       if p.nil?
         findings << finding(:error, :request_form_incomplete, form.name, "has no local:#{prop}")
@@ -382,26 +382,26 @@ module OntologyCheck
     status = by_name[fragment(form.props['request-status-field'].first&.dig(:resource))]
     findings.concat(check_request_states(form, status, classes)) if status
 
-    if fragment_text(form.props['dbname']) == fragment_text(target.props['dbname'])
+    if fragment_text(form.props['dbname']) == fragment_text(changed_form.props['dbname'])
       findings << finding(:error, :request_storage_shared, form.name,
-                          "has the same local:dbname as #{target.name} (#{fragment_text(form.props['dbname']).inspect}) - give requests their own")
+                          "has the same local:dbname as #{changed_form.name} (#{fragment_text(form.props['dbname']).inspect}) - give requests their own")
     end
 
-    target_fields = fields_of(target, classes)
-    identifiers = target_fields.select { |f| by_name[f]&.props&.dig('is-primary-id')&.any? { |p| p[:text].strip.casecmp('true').zero? } }
+    changed_form_fields = fields_of(changed_form, classes)
+    identifiers = changed_form_fields.select { |f| by_name[f]&.props&.dig('is-primary-id')&.any? { |p| p[:text].strip.casecmp('true').zero? } }
     if (identifiers & own_fields).empty?
-      may_create = form.props['apply-may-create'].any? { |p| p[:text].strip.casecmp('true').zero? }
+      may_create = form.props['accept-may-create-record'].any? { |p| p[:text].strip.casecmp('true').zero? }
       findings << if may_create
                     finding(:warning, :request_form_create_only, form.name,
-                            "shares no identifier field with #{target.name}, so it can only create records, never update one")
+                            "shares no identifier field with #{changed_form.name}, so it can only create records, never change one")
                   else
                     finding(:error, :request_form_unusable, form.name,
-                            "shares no identifier field with #{target.name} and may not create records, so it could never be applied")
+                            "shares no identifier field with #{changed_form.name} and may not create records, so it could never be accepted")
                   end
     end
 
-    form.props['has-apply-settings'].each do |p|
-      findings.concat(check_apply_setting(form, by_name[fragment(p[:resource])], fragment(p[:resource]), target_fields, by_name))
+    form.props['has-values-set-on-accept'].each do |p|
+      findings.concat(check_value_set_on_accept(form, by_name[fragment(p[:resource])], fragment(p[:resource]), changed_form_fields, by_name))
     end
     findings
   end
@@ -423,48 +423,48 @@ module OntologyCheck
              "the answers of #{status.name} (local:request-state): #{problems.join('; ')} - each of #{REQUEST_STATES.join(', ')} is needed once")]
   end
 
-  def self.check_apply_setting(form, setting, name, target_fields, by_name)
-    unless setting&.supers&.include?('apply-setting')
-      return [finding(:error, :request_form_unknown, form.name, "local:has-apply-settings points at #{name.inspect}, which is not an apply-setting")]
+  def self.check_value_set_on_accept(form, setting, name, changed_form_fields, by_name)
+    unless setting&.supers&.include?('value-set-on-accept')
+      return [finding(:error, :request_form_unknown, form.name, "local:has-values-set-on-accept points at #{name.inspect}, which is not a value-set-on-accept")]
     end
 
-    field = setting.props['apply-sets-field'].first
-    value = setting.props['apply-sets-value'].first
-    return [finding(:error, :apply_setting_incomplete, name, 'has no local:apply-sets-field')] unless field
-    return [finding(:error, :apply_setting_incomplete, name, 'has no local:apply-sets-value')] unless value
+    field = setting.props['set-on-accept-field'].first
+    value = setting.props['set-on-accept-value'].first
+    return [finding(:error, :value_set_on_accept_incomplete, name, 'has no local:set-on-accept-field')] unless field
+    return [finding(:error, :value_set_on_accept_incomplete, name, 'has no local:set-on-accept-value')] unless value
 
     field_name = fragment(field[:resource])
-    unless target_fields.include?(field_name)
-      return [finding(:error, :apply_setting_incomplete, name, "local:apply-sets-field #{field_name.inspect} is not a field of the form the request applies to")]
+    unless changed_form_fields.include?(field_name)
+      return [finding(:error, :value_set_on_accept_incomplete, name, "local:set-on-accept-field #{field_name.inspect} is not a field of the form whose records the request changes")]
     end
     if value[:resource] && !by_name.key?(fragment(value[:resource]))
-      return [finding(:error, :request_form_unknown, name, "local:apply-sets-value points at #{fragment(value[:resource]).inspect}, which is not a class in the ontology")]
+      return [finding(:error, :request_form_unknown, name, "local:set-on-accept-value points at #{fragment(value[:resource]).inspect}, which is not a class in the ontology")]
     end
 
     []
   end
 
-  # local:numbers-field: the form gives that field the next number when a
+  # local:auto-increment-field: the form gives that field the next number when a
   # record is first saved. It must be one of the form's own fields, and not
   # one the form also calculates (the two would fight over the value).
   def self.check_numbered_fields(classes)
     by_name = classes.to_h { |k| [k.name, k] }
-    classes.select { |k| k.props['numbers-field'].any? }.flat_map do |form|
+    classes.select { |k| k.props['auto-increment-field'].any? }.flat_map do |form|
       unless form.supers.include?('forms')
-        next [finding(:error, :numbered_field_unknown, form.name, 'has local:numbers-field but is not a form')]
+        next [finding(:error, :numbered_field_unknown, form.name, 'has local:auto-increment-field but is not a form')]
       end
 
       own_fields = fields_of(form, classes)
       calculated = form.props['has-formulas'].flat_map do |p|
         by_name[fragment(p[:resource])]&.props&.dig('formula-for-field')&.map { |f| fragment(f[:resource]) } || []
       end
-      form.props['numbers-field'].filter_map do |p|
+      form.props['auto-increment-field'].filter_map do |p|
         name = fragment(p[:resource])
         if !p[:resource] || !own_fields.include?(name)
-          finding(:error, :numbered_field_unknown, form.name, "local:numbers-field #{name.inspect} is not one of the form's own fields")
+          finding(:error, :numbered_field_unknown, form.name, "local:auto-increment-field #{name.inspect} is not one of the form's own fields")
         elsif calculated.include?(name)
           finding(:error, :numbered_field_calculated, form.name,
-                  "local:numbers-field #{name} is also calculated by the form (local:has-formulas) - choose one")
+                  "local:auto-increment-field #{name} is also calculated by the form (local:has-formulas) - choose one")
         end
       end
     end

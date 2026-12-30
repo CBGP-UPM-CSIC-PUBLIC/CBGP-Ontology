@@ -354,20 +354,20 @@ class TestCheckOntology < Minitest::Test
   def sub(name) = %(<rdfs:subClassOf rdf:resource="#{APP}#{name}"/>\n)
   def lit(prop, text) = %(<local:#{prop} xml:lang="en">#{text}</local:#{prop}>\n)
 
-  # A complete request setup: form thing_request applies to form thing. Each
+  # A complete request setup: form thing_request changes records of form thing. Each
   # keyword breaks one part of it.
-  def request_setup(states: %w[pending applied rejected], request_dbname: 'thingrequest', status: 'req_status',
-                    target_field: 'req_applied', shares_id: true, may_create: false, setting_field: 'thing_state',
-                    setting_value: 'done', applies_to: 'thing')
+  def request_setup(states: %w[pending accepted rejected], request_dbname: 'thingrequest', status: 'req_status',
+                    changed_record_field: 'req_changed_record', shares_id: true, may_create: false, setting_field: 'thing_state',
+                    setting_value: 'done', changes_records_of: 'thing')
     form = sub('forms') + lit('form-category', 'UserFacing') + lit('dbname', request_dbname) + res('has-fields', 'req-fields') +
-           res('applies-to', applies_to) + res('has-apply-settings', 'set1') +
-           %(<local:apply-may-create rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">#{may_create}</local:apply-may-create>\n)
+           res('changes-records-of', changes_records_of) + res('has-values-set-on-accept', 'set1') +
+           %(<local:accept-may-create-record rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean">#{may_create}</local:accept-may-create-record>\n)
     form << res('request-status-field', status) if status
-    form << res('request-target-field', target_field) if target_field
-    setting = sub('apply-setting')
-    setting << res('apply-sets-field', setting_field) if setting_field
-    setting << res('apply-sets-value', setting_value) if setting_value
-    [klass('forms', labels), klass('apply-setting', labels), klass('fields', labels),
+    form << res('request-changed-record-field', changed_record_field) if changed_record_field
+    setting = sub('value-set-on-accept')
+    setting << res('set-on-accept-field', setting_field) if setting_field
+    setting << res('set-on-accept-value', setting_value) if setting_value
+    [klass('forms', labels), klass('value-set-on-accept', labels), klass('fields', labels),
      klass('thing', labels + sub('forms') + lit('form-category', 'Core') + lit('dbname', 'thing') + res('has-fields', 'thing-fields')),
      klass('thing-fields', labels + sub('fields')), klass('req-fields', labels + sub('fields')),
      klass('thing_id', labels + sub('thing-fields') + (shares_id ? sub('req-fields') : '') +
@@ -375,7 +375,7 @@ class TestCheckOntology < Minitest::Test
      klass('thing_state', labels + sub('thing-fields')), klass('done', labels),
      klass('thing_request', labels + form),
      klass('req_status', labels + sub('req-fields') + res('answer-block', 'rs')),
-     klass('req_applied', labels + sub('req-fields')), klass('rs', labels),
+     klass('req_changed_record', labels + sub('req-fields')), klass('rs', labels),
      *states.each_with_index.map { |st, i| klass("rs_#{i}", labels + sub('rs') + %(<local:request-state>#{st}</local:request-state>\n)) },
      klass('set1', labels + setting)]
   end
@@ -387,16 +387,16 @@ class TestCheckOntology < Minitest::Test
   end
 
   def test_flags_request_states_missing_repeated_or_unknown
-    assert_includes codes(request_errors(states: %w[pending applied])), :request_states_incomplete
-    assert_includes codes(request_errors(states: %w[pending applied rejected rejected])), :request_states_incomplete
-    f = request_errors(states: %w[pending applied refused]).find { |x| x.code == :request_states_incomplete }
+    assert_includes codes(request_errors(states: %w[pending accepted])), :request_states_incomplete
+    assert_includes codes(request_errors(states: %w[pending accepted rejected rejected])), :request_states_incomplete
+    f = request_errors(states: %w[pending accepted refused]).find { |x| x.code == :request_states_incomplete }
     assert_includes f.detail, '"rejected"'
     assert_includes f.detail, '"refused"'
   end
 
-  def test_flags_a_request_form_without_its_status_or_target_field
+  def test_flags_a_request_form_without_its_status_or_changed_record_field
     assert_includes codes(request_errors(status: nil)), :request_form_incomplete
-    assert_includes codes(request_errors(target_field: nil)), :request_form_incomplete
+    assert_includes codes(request_errors(changed_record_field: nil)), :request_form_incomplete
   end
 
   def test_flags_a_status_field_that_is_not_on_the_request_form
@@ -405,12 +405,12 @@ class TestCheckOntology < Minitest::Test
   end
 
   def test_flags_names_that_are_not_classes
-    assert_includes codes(request_errors(applies_to: 'thng')), :request_form_unknown
-    assert_includes codes(request_errors(target_field: 'nope')), :request_form_unknown
+    assert_includes codes(request_errors(changes_records_of: 'thng')), :request_form_unknown
+    assert_includes codes(request_errors(changed_record_field: 'nope')), :request_form_unknown
     assert_includes codes(request_errors(setting_value: 'dne')), :request_form_unknown
   end
 
-  def test_flags_requests_stored_with_their_target
+  def test_flags_requests_stored_with_the_records_they_change
     assert_includes codes(request_errors(request_dbname: 'thing')), :request_storage_shared
   end
 
@@ -421,15 +421,15 @@ class TestCheckOntology < Minitest::Test
     assert_includes codes(found), :request_form_create_only
   end
 
-  def test_flags_an_apply_setting_for_a_field_the_target_does_not_have_or_with_a_missing_part
-    assert_includes codes(request_errors(setting_field: 'req_status')), :apply_setting_incomplete
-    assert_includes codes(request_errors(setting_field: nil)), :apply_setting_incomplete
-    assert_includes codes(request_errors(setting_value: nil)), :apply_setting_incomplete
+  def test_flags_a_value_set_on_accept_for_a_field_the_changed_form_does_not_have_or_with_a_missing_part
+    assert_includes codes(request_errors(setting_field: 'req_status')), :value_set_on_accept_incomplete
+    assert_includes codes(request_errors(setting_field: nil)), :value_set_on_accept_incomplete
+    assert_includes codes(request_errors(setting_value: nil)), :value_set_on_accept_incomplete
   end
 
-  # ---- numbered fields (local:numbers-field) and trigger fields (local:trigger-includes-field)
+  # ---- numbered fields (local:auto-increment-field) and trigger fields (local:trigger-includes-field)
   def numbering_setup(numbers: 'num_field', calculates: nil, on_form: true)
-    extra = %(<local:numbers-field rdf:resource="#{APP}#{numbers}"/>\n)
+    extra = %(<local:auto-increment-field rdf:resource="#{APP}#{numbers}"/>\n)
     extra << %(<local:has-formulas rdf:resource="#{APP}num_formula"/>\n) if calculates
     body = labels + described + extra
     body << %(<rdfs:subClassOf rdf:resource="#{APP}forms"/>\n<local:dbname xml:lang="en">thing</local:dbname>\n) if on_form
